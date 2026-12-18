@@ -246,14 +246,14 @@ void HandleButtonEvents::checkOutputs()
     auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(call, 5000), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w) {
         w->deleteLater();
-        QDBusPendingReply<QDBusArgument> reply = *w;
+        const QDBusMessage reply = w->reply();
         const bool old_triggersLidAction = triggersLidAction();
         const std::optional<bool> oldExternalMonitorPresent = m_externalMonitorPresent;
         bool external = false;
-        if (reply.isError()) {
-            qCWarning(POWERDEVIL) << "Could not read the displays from Carabiner:" << reply.error().message();
+        if (reply.type() == QDBusMessage::ErrorMessage) {
+            qCWarning(POWERDEVIL) << "Could not read the displays from Carabiner:" << reply.errorMessage();
         } else {
-            const QDBusArgument arg = reply.argumentAt<0>();
+            const QDBusArgument arg = reply.arguments().value(0).value<QDBusArgument>();
             arg.beginArray();
             while (!arg.atEnd()) {
                 QString name;
