@@ -68,8 +68,13 @@ jobs:
               kill $pid 2>/dev/null || true
             ' _ "$@" | sed "s/^/[$name] /"
           }
-          try stock /usr/libexec/org_kde_powerdevil
-          try lavender /usr/libexec/lavender-powerd
+          # Without a Wayland compositor and a system bus both the stock and the Lavender daemon stop in
+          # KScreen::Dpms (the same place), after loading the DPMS action plugin. So here the check is that the
+          # Lavender daemon gets as far as stock does and loads its plugins from the private directory.
+          try stock /usr/libexec/org_kde_powerdevil | tee stock.out
+          try lavender /usr/libexec/lavender-powerd | tee lavender.out
+          grep -q "Watching for DPMS state changes" stock.out
+          grep -q "Watching for DPMS state changes" lavender.out
           echo "--- backtrace of lavender-powerd"
           dbus-run-session -- bash -c 'export QT_PLUGIN_PATH=/usr/lib64/lavender-power/plugins:/usr/lib64/qt6/plugins; timeout 60 gdb -batch -ex run -ex bt /usr/libexec/lavender-powerd 2>&1 | tail -40' || true
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
