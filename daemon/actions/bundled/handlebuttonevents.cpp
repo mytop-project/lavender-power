@@ -18,12 +18,13 @@
 #include <KIdleTime>
 #include <KLocalizedString>
 
-#include <KScreen/Config>
-#include <KScreen/ConfigMonitor>
-#include <KScreen/GetConfigOperation>
-#include <KScreen/Output>
 
 #include <KGlobalAccel>
+#include <QDBusArgument>
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
 #include <Kirigami/Platform/TabletModeWatcher>
 
 using namespace Qt::StringLiterals;
@@ -35,7 +36,6 @@ namespace PowerDevil::BundledActions
 {
 HandleButtonEvents::HandleButtonEvents(QObject *parent)
     : Action(parent)
-    , m_screenConfiguration(nullptr)
 {
     new HandleButtonEventsAdaptor(this);
     // We enforce no policies here - after all, we just call other actions - which have their policies.
@@ -76,16 +76,13 @@ HandleButtonEvents::HandleButtonEvents(QObject *parent)
     accel->setGlobalShortcut(globalAction, Qt::Key_PowerDown);
     connect(globalAction, &QAction::triggered, this, &HandleButtonEvents::powerDownButtonTriggered);
 
-    connect(new KScreen::GetConfigOperation(KScreen::GetConfigOperation::NoEDID),
-            &KScreen::ConfigOperation::finished,
-            this,
-            [this](KScreen::ConfigOperation *op) {
-                m_screenConfiguration = qobject_cast<KScreen::GetConfigOperation *>(op)->config();
-                checkOutputs();
-
-                KScreen::ConfigMonitor::instance()->addConfig(m_screenConfiguration);
-                connect(KScreen::ConfigMonitor::instance(), &KScreen::ConfigMonitor::configurationChanged, this, &HandleButtonEvents::checkOutputs);
-            });
+    QDBusConnection::sessionBus().connect(u"org.mytop.Carabiner"_s,
+                                          u"/org/mytop/Carabiner"_s,
+                                          u"org.mytop.Carabiner"_s,
+                                          u"DisplaysChanged"_s,
+                                          this,
+                                          SLOT(checkOutputs()));
+    checkOutputs();
 
     if (!core()->lidController()->isLidClosed()) {
         m_oldKeyboardBrightness = core()->keyboardBrightnessController()->brightness();
@@ -146,7 +143,7 @@ void HandleButtonEvents::onLidClosedChanged(bool closed)
             core()->keyboardBrightnessController()->setBrightness(0);
         }
 
-        if (!m_screenConfiguration) {
+        if (!m_displaysKnown) {
             // triggering the lid closed action now might suspend the system even though it just started up
             // once there's a screen configuration, checkOutputs will call this method again if needed
             return;
@@ -244,31 +241,50 @@ void HandleButtonEvents::sleep()
 
 void HandleButtonEvents::checkOutputs()
 {
-    if (!m_screenConfiguration) {
-        qCWarning(POWERDEVIL) << "Handle button events action could not check for screen configuration";
-        return;
-    }
+    // Any enabled display that is not the built-in panel counts as an external monitor.
+    auto call = QDBusMessage::createMethodCall(u"org.mytop.Carabiner"_s, u"/org/mytop/Carabiner"_s, u"org.mytop.Carabiner"_s, u"GetDisplays"_s);
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(call, 5000), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w) {
+        w->deleteLater();
+        QDBusPendingReply<QDBusArgument> reply = *w;
+        const bool old_triggersLidAction = triggersLidAction();
+        const std::optional<bool> oldExternalMonitorPresent = m_externalMonitorPresent;
+        bool external = false;
+        if (reply.isError()) {
+            qCWarning(POWERDEVIL) << "Could not read the displays from Carabiner:" << reply.error().message();
+        } else {
+            const QDBusArgument arg = reply.argumentAt<0>();
+            arg.beginArray();
+            while (!arg.atEnd()) {
+                QString name;
+                bool enabled = false;
+                bool internal = false;
+                bool lidDisabled = false;
+                arg.beginStructure();
+                arg >> name >> enabled >> internal >> lidDisabled;
+                arg.endStructure();
+                if (enabled && !internal) {
+                    external = true;
+                }
+            }
+            arg.endArray();
+        }
+        m_displaysKnown = true;
+        m_externalMonitorPresent = external;
 
-    const bool old_triggersLidAction = triggersLidAction();
-    const std::optional<bool> oldExternalMonitorPresent = m_externalMonitorPresent;
+        if (old_triggersLidAction != triggersLidAction() || !oldExternalMonitorPresent.has_value()) {
+            Q_EMIT triggersLidActionChanged(triggersLidAction());
 
-    const auto outputs = m_screenConfiguration->outputs();
-    m_externalMonitorPresent = std::any_of(outputs.begin(), outputs.end(), [](const KScreen::OutputPtr &output) {
-        return output->isConnected() && output->isEnabled() && output->type() != KScreen::Output::Panel && output->type() != KScreen::Output::Unknown;
+            // when the lid is closed but we don't suspend because of an external monitor but we then
+            // unplug said monitor, re-trigger the lid action (Bug 379265)
+
+            // this shouldn't be done immediately though, as (especially with docks) displays can trigger
+            // very temporary hotunplug events that don't correspond to the user actually unplugging
+            // the display(s) - see bug 486328
+            // The 2s were chosen to match a similar workaround in KWin
+            m_delayedDisplayHotunplugTimer.start(2s);
+        }
     });
-
-    if (old_triggersLidAction != triggersLidAction() || !oldExternalMonitorPresent.has_value()) {
-        Q_EMIT triggersLidActionChanged(triggersLidAction());
-
-        // when the lid is closed but we don't suspend because of an external monitor but we then
-        // unplug said monitor, re-trigger the lid action (Bug 379265)
-
-        // this shouldn't be done immediately though, as (especially with docks) displays can trigger
-        // very temporary hotunplug events that don't correspond to the user actually unplugging
-        // the display(s) - see bug 486328
-        // The 2s were chosen to match a similar workaround in KWin
-        m_delayedDisplayHotunplugTimer.start(2s);
-    }
 }
 
 void HandleButtonEvents::onResumeFromSuspend()

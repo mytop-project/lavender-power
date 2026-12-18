@@ -16,7 +16,6 @@
 #include "backlightbrightness.h"
 #include "ddcutildetector.h"
 #include "externalbrightnesscontrol.h"
-#include "kwinbrightness.h"
 
 #include <brightnessosdwidget.h>
 #include <powerdevil_debug.h>
@@ -37,10 +36,6 @@ using namespace Qt::Literals::StringLiterals;
 ScreenBrightnessController::ScreenBrightnessController()
     : QObject()
     , m_detectors({
-          {
-              .detector = new KWinDisplayDetector(this),
-              .debugName = "kwin brightness control",
-          },
           {
               .detector = new BacklightDetector(this),
               .debugName = "internal display backlight",

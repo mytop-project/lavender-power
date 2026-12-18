@@ -7,7 +7,6 @@
 
 #pragma once
 
-#include <KScreen/Types>
 
 #include <powerdevilaction.h>
 #include <powerdevilenums.h>
@@ -57,7 +56,8 @@ private:
     void processAction(PowerDevil::PowerButtonAction action);
     void triggerAction(const QString &action, const QVariant &type);
 
-    KScreen::ConfigPtr m_screenConfiguration;
+    // Displays come from Carabiner's read-only org.mytop.Carabiner.GetDisplays, not from libkscreen.
+    bool m_displaysKnown = false;
     PowerDevil::PowerButtonAction m_lidAction = PowerDevil::PowerButtonAction::NoAction;
     bool m_triggerLidActionWhenExternalMonitorPresent = false;
     std::optional<bool> m_externalMonitorPresent;

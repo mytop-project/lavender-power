@@ -32,7 +32,6 @@ set(powerdevilcore_SRCS
     controllers/ddcutildisplay.cpp controllers/ddcutildisplay.h
     controllers/udevqtclient.cpp controllers/udevqtclient.h
     controllers/udevqtdevice.cpp controllers/udevqtdevice.h
-    controllers/kwinbrightness.cpp controllers/kwinbrightness.h
     controllers/externalbrightnesscontrol.cpp controllers/externalbrightnesscontrol.h
     controllers/displaymatch.h
 )
