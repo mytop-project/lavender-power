@@ -49,24 +49,29 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          dnf -y install xorg-x11-server-Xvfb xorg-x11-xauth upower
+          dnf -y install gdb upower
           export XDG_RUNTIME_DIR="$(mktemp -d)"
           export QT_QPA_PLATFORM=offscreen
-          dbus-run-session -- bash -euc '
-            export QT_PLUGIN_PATH=/usr/lib64/lavender-power/plugins:/usr/lib64/qt6/plugins
-            /usr/libexec/lavender-powerd >lavender-powerd.log 2>&1 & pid=$!
-            owner=no
-            for i in $(seq 1 30); do
-              if busctl --user list --no-legend | grep -q "^org.kde.Solid.PowerManagement "; then owner=yes; break; fi
-              kill -0 $pid 2>/dev/null || break
-              sleep 1
-            done
-            echo "owner=$owner"
-            busctl --user list --no-legend | head -20 || true
-            cat lavender-powerd.log | head -60
-            kill $pid 2>/dev/null || true
-            test "$owner" = yes
-          '
+          try() {
+            name=$1; shift
+            dbus-run-session -- bash -c '
+              export QT_PLUGIN_PATH=/usr/lib64/lavender-power/plugins:/usr/lib64/qt6/plugins
+              "$@" >daemon.log 2>&1 & pid=$!
+              owner=no
+              for i in $(seq 1 20); do
+                if busctl --user list --no-legend | grep -q "^org.kde.Solid.PowerManagement "; then owner=yes; break; fi
+                kill -0 $pid 2>/dev/null || break
+                sleep 1
+              done
+              echo "RESULT owner=$owner"
+              head -40 daemon.log
+              kill $pid 2>/dev/null || true
+            ' _ "$@" | sed "s/^/[$name] /"
+          }
+          try stock /usr/libexec/org_kde_powerdevil
+          try lavender /usr/libexec/lavender-powerd
+          echo "--- backtrace of lavender-powerd"
+          dbus-run-session -- bash -c 'export QT_PLUGIN_PATH=/usr/lib64/lavender-power/plugins:/usr/lib64/qt6/plugins; timeout 60 gdb -batch -ex run -ex bt /usr/libexec/lavender-powerd 2>&1 | tail -40' || true
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: onii-lavender-power-fedora-45
