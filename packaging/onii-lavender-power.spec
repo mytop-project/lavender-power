@@ -31,7 +31,7 @@ Saving page work with it. Only one daemon owns org.kde.Solid.PowerManagement.
 
 %build
 %cmake -G Ninja -DBUILD_TESTING=OFF -DKDE_INSTALL_USE_QT_SYS_PATHS=ON \
-    -DLAVENDER_DAEMON_ONLY=ON \
+    -DLAVENDER_DAEMON_ONLY=ON -DKDE_INSTALL_LIBEXECDIR=%{_libexecdir} \
     -DLAVENDER_PRIVATE_LIBDIR=%{_libdir}/lavender-power \
     -DKDE_INSTALL_PLUGINDIR=%{_libdir}/lavender-power/plugins
 %cmake_build
@@ -41,7 +41,7 @@ Saving page work with it. Only one daemon owns org.kde.Solid.PowerManagement.
 install -d %{buildroot}%{_sysconfdir}/xdg/autostart
 sed -e 's|@LIBDIR@|%{_libdir}|g' -e 's|@LIBEXECDIR@|%{_libexecdir}|g' \
     packaging/lavender-power.desktop > %{buildroot}%{_sysconfdir}/xdg/autostart/lavender-power.desktop
-desktop-file-validate %{buildroot}%{_sysconfdir}/xdg/autostart/lavender-power.desktop || true
+
 
 %files
 %license LICENSES/*
