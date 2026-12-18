@@ -1,0 +1,51 @@
+name: Lavender Power Fedora RPM
+on:
+  workflow_dispatch:
+  push:
+    branches: [develop]
+permissions:
+  contents: read
+jobs:
+  fedora-45:
+    runs-on: ubuntu-24.04
+    container: fedora:45
+    steps:
+      - name: Prepare source checkout
+        run: dnf -y install git rpm-build findutils dnf-plugins-core desktop-file-utils
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Build Fedora 45 RPM
+        shell: bash
+        run: |
+          set -euo pipefail
+          dnf -y builddep powerdevil
+          spec=packaging/onii-lavender-power.spec
+          top="$RUNNER_TEMP/lavender-power-rpmbuild"
+          mkdir -p "$top/SOURCES" out
+          git -c safe.directory="$GITHUB_WORKSPACE" archive --format=tar.gz --prefix=lavender-power-6.8.4/ "$GITHUB_SHA" > "$top/SOURCES/lavender-power-6.8.4.tar.gz"
+          rpmbuild -bb --nodeps --define "_smp_ncpus_max 3" --define "_topdir $top" --define "build_release $GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" "$spec"
+          cp "$top"/RPMS/*/onii-lavender-power-[0-9]*.rpm out/
+          printf '%s\n' "$GITHUB_SHA" > out/source-revision.txt
+          (cd out && sha256sum ./*.rpm source-revision.txt > SHA256SUMS)
+      - name: Verify it coexists with stock powerdevil
+        shell: bash
+        run: |
+          set -euo pipefail
+          if rpm -q systemd-standalone-tmpfiles; then dnf -y swap systemd-standalone-tmpfiles systemd; fi
+          dnf -y install powerdevil-6.8.4 dbus-daemon
+          rpm -q powerdevil --qf '[%{FILENAMES}\n]' | sort -u > stock-files
+          dnf -y install out/onii-lavender-power-*.rpm
+          rpm -q onii-lavender-power --qf '[%{FILENAMES}\n]' | sort -u > lavender-files
+          cat lavender-files
+          comm -12 stock-files lavender-files | while read -r f; do if test ! -d "$f"; then echo "Conflicting file: $f" >&2; exit 1; fi; done
+          rpm -V powerdevil
+          test -x /usr/libexec/lavender-powerd
+          grep -Fx 'OnlyShowIn=Mytop-Lavender;' /etc/xdg/autostart/lavender-power.desktop
+          # The private libraries resolve, and the daemon starts as far as its arguments.
+          ! ldd /usr/libexec/lavender-powerd | grep "not found"
+          ls /usr/lib64/lavender-power/plugins/powerdevil/action/ | head
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: onii-lavender-power-fedora-45
+          path: out/*

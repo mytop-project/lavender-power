@@ -3,6 +3,11 @@ cmake_minimum_required(VERSION 3.16)
 project(PowerDevil)
 set(PROJECT_VERSION "6.8.4")
 
+# Lavender: build and install only the daemon, side by side with stock powerdevil.
+# Stock keeps the settings pages, applets, runners, helpers and translations.
+option(LAVENDER_DAEMON_ONLY "Install only the lavender-powerd daemon in a private directory" ON)
+set(LAVENDER_PRIVATE_LIBDIR "${CMAKE_INSTALL_PREFIX}/lib64/lavender-power" CACHE PATH "Private directory for the core library and action plugins")
+
 set(PROJECT_DEP_VERSION "6.8.0")
 set(QT_MIN_VERSION "6.11.0")
 set(KF6_MIN_VERSION "6.30.0")
@@ -91,34 +96,44 @@ ecm_set_disabled_deprecation_versions(QT 6.11.0
     KF 6.27.0
 )
 
-add_subdirectory(applets)
+if(NOT LAVENDER_DAEMON_ONLY)
+    add_subdirectory(applets)
+endif()
 add_subdirectory(daemon)
-add_subdirectory(kcm)
-add_subdirectory(kcm_mobile)
+if(NOT LAVENDER_DAEMON_ONLY)
+    add_subdirectory(kcm)
+    add_subdirectory(kcm_mobile)
+endif()
 
-if(KF6DocTools_FOUND)
+if(KF6DocTools_FOUND AND NOT LAVENDER_DAEMON_ONLY)
     add_subdirectory(doc)
     kdoctools_install(po)
 endif()
 
-add_subdirectory(runners)
+if(NOT LAVENDER_DAEMON_ONLY)
+    add_subdirectory(runners)
+endif()
 
-if (BUILD_TESTING)
+if (BUILD_TESTING AND NOT LAVENDER_DAEMON_ONLY)
     add_subdirectory(autotests)
 endif()
 
-ecm_qt_install_logging_categories(
+if(NOT LAVENDER_DAEMON_ONLY)
+    ecm_qt_install_logging_categories(
         EXPORT POWERDEVIL
         FILE powerdevil.categories
         DESTINATION ${KDE_INSTALL_LOGGINGCATEGORIESDIR}
         )
-install( FILES powerdevil.notifyrc DESTINATION ${KDE_INSTALL_KNOTIFYRCDIR} )
+    install( FILES powerdevil.notifyrc DESTINATION ${KDE_INSTALL_KNOTIFYRCDIR} )
+endif()
 
 # add clang-format target for all our real source files
 file(GLOB_RECURSE ALL_CLANG_FORMAT_SOURCE_FILES *.cpp *.h)
 kde_clang_format(${ALL_CLANG_FORMAT_SOURCE_FILES})
 kde_configure_git_pre_commit_hook(CHECKS CLANG_FORMAT)
 
-ki18n_install(po)
+if(NOT LAVENDER_DAEMON_ONLY)
+    ki18n_install(po)
+endif()
 
 feature_summary(WHAT ALL FATAL_ON_MISSING_REQUIRED_PACKAGES)

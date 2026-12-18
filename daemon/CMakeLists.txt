@@ -128,6 +128,7 @@ qt_add_dbus_adaptor(powerdevil_SRCS dbus/org.kde.Solid.PowerManagement.PolicyAge
 qt_add_dbus_adaptor(powerdevil_SRCS dbus/org.freedesktop.PowerManagement.xml powerdevilfdoconnector.h PowerDevil::FdoConnector powermanagementfdoadaptor PowerManagementFdoAdaptor)
 qt_add_dbus_adaptor(powerdevil_SRCS dbus/org.freedesktop.PowerManagement.Inhibit.xml powerdevilfdoconnector.h PowerDevil::FdoConnector powermanagementinhibitadaptor PowerManagementInhibitAdaptor)
 
+if(NOT LAVENDER_DAEMON_ONLY)
 # KAuth charge threshold helper
 add_executable(chargethresholdhelper powerdevil_debug.cpp)
 if (CMAKE_SYSTEM_NAME MATCHES "OpenBSD")
@@ -171,6 +172,8 @@ if (CMAKE_SYSTEM_NAME STREQUAL Linux)
     kauth_install_actions(org.kde.powerdevil.wakeupsourcehelper wakeupsource_helper_actions.actions)
 endif()
 
+endif()
+
 add_executable(powerdevil ${powerdevil_SRCS})
 set_target_properties(powerdevil PROPERTIES OUTPUT_NAME org_kde_powerdevil)
 configure_file(powerdevil.desktop.cmake
@@ -188,11 +191,17 @@ target_link_libraries(powerdevil
 
 target_link_libraries(powerdevil ${UDEV_LIBS})
 
-install(TARGETS powerdevil DESTINATION ${KDE_INSTALL_FULL_LIBEXECDIR})
-
-install(FILES ${CMAKE_CURRENT_BINARY_DIR}/powerdevil.desktop
-        DESTINATION ${KDE_INSTALL_AUTOSTARTDIR})
-install(TARGETS powerdevilcore ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
-
-ecm_install_configured_files(INPUT plasma-powerdevil.service.in @ONLY DESTINATION
-        ${KDE_INSTALL_SYSTEMDUSERUNITDIR})
+if(LAVENDER_DAEMON_ONLY)
+    set_target_properties(powerdevil PROPERTIES OUTPUT_NAME lavender-powerd
+        INSTALL_RPATH "${LAVENDER_PRIVATE_LIBDIR}" BUILD_WITH_INSTALL_RPATH OFF)
+    set_target_properties(powerdevilcore PROPERTIES INSTALL_RPATH "${LAVENDER_PRIVATE_LIBDIR}")
+    install(TARGETS powerdevil DESTINATION ${KDE_INSTALL_FULL_LIBEXECDIR})
+    install(TARGETS powerdevilcore LIBRARY DESTINATION ${LAVENDER_PRIVATE_LIBDIR})
+else()
+    install(TARGETS powerdevil DESTINATION ${KDE_INSTALL_FULL_LIBEXECDIR})
+    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/powerdevil.desktop
+            DESTINATION ${KDE_INSTALL_AUTOSTARTDIR})
+    install(TARGETS powerdevilcore ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
+    ecm_install_configured_files(INPUT plasma-powerdevil.service.in @ONLY DESTINATION
+            ${KDE_INSTALL_SYSTEMDUSERUNITDIR})
+endif()
