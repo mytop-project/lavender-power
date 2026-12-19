@@ -226,6 +226,7 @@ private:
     };
     QList<DetectorInfo> m_detectors;
     int m_finishedDetectingCount = 0;
+    bool m_detectionAnnounced = false;
     std::unique_ptr<ExternalBrightnessController> m_externalBrightnessController;
 
     struct DimmingLimit {

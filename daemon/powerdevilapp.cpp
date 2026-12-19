@@ -19,6 +19,7 @@
 #include <QAction>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
+#include <QDBusError>
 #include <QDebug>
 #include <QFileInfo>
 #include <QKeySequence>
@@ -54,9 +55,11 @@ void PowerDevilApp::init()
 {
     if (QDBusConnection::systemBus().interface()->isServiceRegistered(QLatin1String("org.freedesktop.PowerManagement"))
         || QDBusConnection::systemBus().interface()->isServiceRegistered(QLatin1String("org.freedesktop.Policy.Power"))) {
-        qCCritical(POWERDEVIL) << "KDE Power Management system not initialized, another power manager has been detected";
+        qCCritical(POWERDEVIL) << "KDE Power Management system not initialized, another power manager has been detected on the system bus"
+                               << "(org.freedesktop.PowerManagement or org.freedesktop.Policy.Power is already owned)";
         return;
     }
+    qCInfo(POWERDEVIL) << "Starting the Lavender power daemon; waiting for the controllers";
 
     // not parenting Core to PowerDevilApp as it is the deleted too late on teardown
     // where the X connection is already lost leading to a crash (Bug 371127)
@@ -69,13 +72,15 @@ void PowerDevilApp::init()
 
 void PowerDevilApp::onCoreReady()
 {
-    qCDebug(POWERDEVIL) << "Core is ready, registering various services on the bus...";
+    qCInfo(POWERDEVIL) << "Core is ready, registering the power services on the session bus";
     // DBus logic for the core
     new PowerManagementAdaptor(m_core);
     new PowerDevil::FdoConnector(m_core);
 
     QDBusConnection::sessionBus().registerObject(QLatin1String("/org/kde/Solid/PowerManagement"), m_core);
-    QDBusConnection::sessionBus().registerService(QLatin1String("org.kde.Solid.PowerManagement"));
+    if (!QDBusConnection::sessionBus().registerService(QLatin1String("org.kde.Solid.PowerManagement"))) {
+        qCCritical(POWERDEVIL) << "Could not take org.kde.Solid.PowerManagement:" << QDBusConnection::sessionBus().lastError().message();
+    }
 
     QDBusConnection::systemBus().interface()->registerService(u"org.freedesktop.Policy.Power"_s);
 
@@ -87,7 +92,10 @@ void PowerDevilApp::onCoreReady()
 
     // Start the ScreenBrightness service
     new PowerDevil::ScreenBrightnessAgent(m_core->screenBrightnessController(), m_core->screenBrightnessController());
-    QDBusConnection::sessionBus().registerService(u"org.kde.ScreenBrightness"_s);
+    if (!QDBusConnection::sessionBus().registerService(u"org.kde.ScreenBrightness"_s)) {
+        qCCritical(POWERDEVIL) << "Could not take org.kde.ScreenBrightness:" << QDBusConnection::sessionBus().lastError().message();
+    }
+    qCInfo(POWERDEVIL) << "Power services registered on" << QDBusConnection::sessionBus().name();
 }
 
 int main(int argc, char **argv)

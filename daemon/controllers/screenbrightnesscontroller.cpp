@@ -27,6 +27,7 @@
 
 #include <QDebug>
 #include <QPropertyAnimation>
+#include <QTimer>
 
 #include <algorithm>
 #include <ranges>
@@ -58,6 +59,20 @@ void ScreenBrightnessController::detectDisplays()
 {
     qCDebug(POWERDEVIL) << "Trying to detect displays for brightness control...";
     m_finishedDetectingCount = 0;
+    m_detectionAnnounced = false;
+
+    // A detector that never answers (a helper that is not reachable, a DDC probe that hangs) must not keep the whole
+    // power service from starting: after ten seconds go on with what has arrived, and say which detectors are missing.
+    QTimer::singleShot(10000, this, [this]() {
+        if (m_detectionAnnounced) {
+            return;
+        }
+        m_detectionAnnounced = true;
+        qCWarning(POWERDEVIL) << "Display brightness detection did not finish in time (" << m_finishedDetectingCount << "of" << m_detectors.size()
+                              << "detectors answered); starting without the rest";
+        onDetectorDisplaysChanged();
+        Q_EMIT detectionFinished();
+    });
 
     for (const DetectorInfo &detectorInfo : m_detectors) {
         DisplayBrightnessDetector *detector = detectorInfo.detector;
@@ -68,7 +83,10 @@ void ScreenBrightnessController::detectDisplays()
 
             if (++m_finishedDetectingCount; m_finishedDetectingCount == m_detectors.size()) {
                 onDetectorDisplaysChanged();
-                Q_EMIT detectionFinished();
+                if (!m_detectionAnnounced) {
+                    m_detectionAnnounced = true;
+                    Q_EMIT detectionFinished();
+                }
             }
             connect(detector, &DisplayBrightnessDetector::displaysChanged, this, &ScreenBrightnessController::onDetectorDisplaysChanged);
         });
