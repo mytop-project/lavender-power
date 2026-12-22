@@ -96,7 +96,10 @@ target_compile_definitions(powerdevilcore PUBLIC
 target_compile_definitions(powerdevilcore PRIVATE
     RAINBOW_POWERDEVIL_ACTION_DIR="${KDE_INSTALL_FULL_PLUGINDIR}/rainbow-powerdevil/action")
 
+# Lavender/Rainbow: PRIVATE_CODE keeps the generated protocol interface tables out of the library's
+# exported symbols; stock exports the same table names (tracker #1013).
 qt6_generate_wayland_protocol_client_sources(powerdevilcore
+    PRIVATE_CODE
     FILES ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-external-brightness-v1.xml
 )
 
