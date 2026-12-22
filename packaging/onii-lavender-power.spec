@@ -21,10 +21,13 @@ Requires:       upower
 
 %description
 A fork of KDE Power Devil 6.8.4 for the Lavender desktop. Installs one daemon
-(lavender-powerd) with a private core library and action plugins, and an
-autostart entry that applies only to Lavender sessions. It keeps Power Devil's
-D-Bus names and powerdevilrc keys, so the stock battery applet and Energy
-Saving page work with it. Only one daemon owns org.kde.Solid.PowerManagement.
+(lavender-powerd) with a private core library (librainbow-powerdevilcore,
+C++ namespace RainbowPowerDevil) and action plugins (rainbow_powerdevil_*),
+and an autostart entry that applies only to Lavender sessions. None of its
+library, symbol or plugin names is shared with stock Power Devil. It keeps
+Power Devil's D-Bus names and powerdevilrc keys, so the stock battery applet
+and Energy Saving page work with it. Only one daemon owns
+org.kde.Solid.PowerManagement on a login bus.
 
 %prep
 %autosetup -n lavender-power-%{version}
@@ -39,7 +42,7 @@ Saving page work with it. Only one daemon owns org.kde.Solid.PowerManagement.
 %install
 %cmake_install
 install -d %{buildroot}%{_sysconfdir}/xdg/autostart
-sed -e 's|@LIBDIR@|%{_libdir}|g' -e 's|@LIBEXECDIR@|%{_libexecdir}|g' \
+sed -e 's|@LIBEXECDIR@|%{_libexecdir}|g' \
     packaging/lavender-power.desktop > %{buildroot}%{_sysconfdir}/xdg/autostart/lavender-power.desktop
 
 

@@ -1,6 +1,8 @@
 function(add_powerdevil_bundled_action _name)
     # Build the plugin
-    kcoreaddons_add_plugin(powerdevil_${_name}action SOURCES ${_name}.cpp INSTALL_NAMESPACE "powerdevil/action")
+    kcoreaddons_add_plugin(powerdevil_${_name}action SOURCES ${_name}.cpp INSTALL_NAMESPACE "rainbow-powerdevil/action")
+    # Lavender/Rainbow: own file name, so the plugin id differs from stock's (tracker #1013).
+    set_target_properties(powerdevil_${_name}action PROPERTIES OUTPUT_NAME rainbow_powerdevil_${_name}action)
     target_link_libraries(powerdevil_${_name}action
                         powerdevil_log_static
                         powerdevilcore
@@ -48,5 +50,6 @@ qt_add_dbus_interface(powerprofile_dbus_SRCS org.freedesktop.DBus.Properties.xml
 qt_add_dbus_interface(powerprofile_dbus_SRCS org.freedesktop.UPower.PowerProfiles.xml power_profiles_interface)
 target_sources(powerdevil_powerprofileaction PRIVATE ${powerprofile_dbus_SRCS} ${handlebuttons_SRCS})
 
-kcoreaddons_add_plugin(powerdevil_handlebuttoneventsaction SOURCES powerdevilhandlebuttonevents_plugin.cpp ${handlebuttons_SRCS} INSTALL_NAMESPACE "powerdevil/action")
+kcoreaddons_add_plugin(powerdevil_handlebuttoneventsaction SOURCES powerdevilhandlebuttonevents_plugin.cpp ${handlebuttons_SRCS} INSTALL_NAMESPACE "rainbow-powerdevil/action")
+set_target_properties(powerdevil_handlebuttoneventsaction PROPERTIES OUTPUT_NAME rainbow_powerdevil_handlebuttoneventsaction)
 target_link_libraries(powerdevil_handlebuttoneventsaction PRIVATE powerdevilcore)

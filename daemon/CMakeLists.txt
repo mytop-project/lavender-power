@@ -77,6 +77,25 @@ qt_add_dbus_adaptor(powerdevilcore_SRCS dbus/org.kde.ScreenBrightness.Display.xm
 add_library(powerdevilcore SHARED ${powerdevilcore_SRCS})
 set_target_properties(powerdevilcore PROPERTIES VERSION ${PROJECT_VERSION} SOVERSION 2)
 
+# Lavender/Rainbow: this fork's library and C++ names differ from KDE's, so it never shadows or
+# collides with stock Power Devil on an install that has both (tracker #1013). The library is
+# librainbow-powerdevilcore.so.1; PowerDevil:: becomes RainbowPowerDevil:: and the classes outside
+# that namespace get a Rainbow prefix. The definitions are PUBLIC so the daemon and the action
+# plugins, which use these classes, compile against the same names. Source stays as upstream.
+set_target_properties(powerdevilcore PROPERTIES OUTPUT_NAME rainbow-powerdevilcore VERSION 1.0.0 SOVERSION 1)
+target_compile_definitions(powerdevilcore PUBLIC
+    PowerDevil=RainbowPowerDevil
+    BatteryController=RainbowBatteryController
+    KeyboardBrightnessController=RainbowKeyboardBrightnessController
+    LidController=RainbowLidController
+    ScreenBrightnessController=RainbowScreenBrightnessController
+    SuspendController=RainbowSuspendController
+)
+# The action plugins live in a directory of their own, found by absolute path, never through
+# QT_PLUGIN_PATH, so the daemon can't load stock Power Devil's plugins and vice versa.
+target_compile_definitions(powerdevilcore PRIVATE
+    RAINBOW_POWERDEVIL_ACTION_DIR="${KDE_INSTALL_FULL_PLUGINDIR}/rainbow-powerdevil/action")
+
 qt6_generate_wayland_protocol_client_sources(powerdevilcore
     FILES ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-external-brightness-v1.xml
 )

@@ -228,7 +228,7 @@ void Core::refreshActions()
 {
     bool actionsChanged = false;
     bool actionsAdded = false;
-    const QList<KPluginMetaData> offers = KPluginMetaData::findPlugins(QStringLiteral("powerdevil/action"));
+    const QList<KPluginMetaData> offers = KPluginMetaData::findPlugins(QStringLiteral(RAINBOW_POWERDEVIL_ACTION_DIR));
 
     for (const KPluginMetaData &data : offers) {
         const QString actionId = data.value(QStringLiteral("X-KDE-PowerDevil-Action-ID"));

@@ -44,7 +44,12 @@ jobs:
           grep -Fx 'OnlyShowIn=Mytop-Lavender;' /etc/xdg/autostart/lavender-power.desktop
           # The private libraries resolve, and the daemon starts as far as its arguments.
           ! ldd /usr/libexec/lavender-powerd | grep "not found"
-          ls /usr/lib64/lavender-power/plugins/powerdevil/action/ | head
+          ls /usr/lib64/lavender-power/plugins/rainbow-powerdevil/action/
+          # Own names (tracker #1013): the daemon links the Rainbow library, the plugins have Rainbow ids.
+          readelf -d /usr/libexec/lavender-powerd | grep -F '[librainbow-powerdevilcore.so.1]'
+          ! readelf -d /usr/libexec/lavender-powerd | grep -F 'libpowerdevilcore'
+          test -n "$(ls /usr/lib64/lavender-power/plugins/rainbow-powerdevil/action/rainbow_powerdevil_*action.so)"
+          ! grep -q QT_PLUGIN_PATH /etc/xdg/autostart/lavender-power.desktop
       - name: Start the daemon on a private bus
         shell: bash
         run: |
@@ -55,7 +60,6 @@ jobs:
           try() {
             name=$1; shift
             dbus-run-session -- bash -c '
-              export QT_PLUGIN_PATH=/usr/lib64/lavender-power/plugins:/usr/lib64/qt6/plugins
               "$@" >daemon.log 2>&1 & pid=$!
               owner=no
               for i in $(seq 1 20); do
@@ -70,13 +74,33 @@ jobs:
           }
           # Without a Wayland compositor and a system bus both the stock and the Lavender daemon stop in
           # KScreen::Dpms (the same place), after loading the DPMS action plugin. So here the check is that the
-          # Lavender daemon gets as far as stock does and loads its plugins from the private directory.
+          # Lavender daemon gets as far as stock does and loads its plugins from its own directory, with no
+          # QT_PLUGIN_PATH set.
           try stock /usr/libexec/org_kde_powerdevil | tee stock.out
           try lavender /usr/libexec/lavender-powerd | tee lavender.out
           grep -q "Watching for DPMS state changes" stock.out
           grep -q "Watching for DPMS state changes" lavender.out
           echo "--- backtrace of lavender-powerd"
-          dbus-run-session -- bash -c 'export QT_PLUGIN_PATH=/usr/lib64/lavender-power/plugins:/usr/lib64/qt6/plugins; timeout 60 gdb -batch -ex run -ex bt /usr/libexec/lavender-powerd 2>&1 | tail -40' || true
+          dbus-run-session -- bash -c 'timeout 60 gdb -batch -ex run -ex bt /usr/libexec/lavender-powerd 2>&1 | tail -40' || true
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: mytop-project/carabiner
+          ref: 052d08f3bceaafd0c506b574611776d61b15c2f0
+          path: carabiner
+          sparse-checkout: packaging/check-kde-name-overlap.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Share no name with stock Power Devil
+        shell: bash
+        run: |
+          # Tracker #1013: no SONAME, exported C++ symbol, QML module, CMake package or Plasma id
+          # may match stock powerdevil's. Fails on any match.
+          set -euo pipefail
+          dnf -y install binutils cpio rpm dnf5-plugins
+          mkdir -p "$RUNNER_TEMP/stock" "$RUNNER_TEMP/own"
+          dnf -y download --destdir "$RUNNER_TEMP/stock" --arch x86_64 powerdevil-6.8.4
+          cp out/onii-lavender-power-*.rpm "$RUNNER_TEMP/own/"
+          bash carabiner/packaging/check-kde-name-overlap.sh "$RUNNER_TEMP/own" "$RUNNER_TEMP/stock"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: onii-lavender-power-fedora-45

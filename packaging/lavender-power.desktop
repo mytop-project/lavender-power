@@ -2,7 +2,7 @@
 Type=Application
 Name=Lavender Power Management
 Comment=Battery, brightness, lid and power button handling for the Lavender desktop
-Exec=env QT_PLUGIN_PATH=@LIBDIR@/lavender-power/plugins:@LIBDIR@/qt6/plugins @LIBEXECDIR@/lavender-powerd
+Exec=@LIBEXECDIR@/lavender-powerd
 OnlyShowIn=Mytop-Lavender;
 X-KDE-StartupNotify=false
 X-systemd-skip=true
