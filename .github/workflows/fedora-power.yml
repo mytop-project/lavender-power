@@ -78,8 +78,17 @@ jobs:
           # QT_PLUGIN_PATH set.
           try stock /usr/libexec/org_kde_powerdevil | tee stock.out
           try lavender /usr/libexec/lavender-powerd | tee lavender.out
-          grep -q "Watching for DPMS state changes" stock.out
-          grep -q "Watching for DPMS state changes" lavender.out
+          # Parity: whatever point stock reaches in this container, Lavender must reach too. How far stock gets
+          # changes with Fedora updates (on 2026-12-22 it began stopping before the DPMS plugin), so the markers
+          # are required only where stock shows them.
+          for marker in "Watching for DPMS state changes"; do
+            if grep -qF "$marker" stock.out; then
+              grep -qF "$marker" lavender.out || { echo "lavender-powerd stopped before: $marker" >&2; exit 1; }
+            else
+              echo "::warning::stock powerdevil did not reach '$marker' in this container either"
+            fi
+          done
+          test "$(grep -o 'RESULT owner=[a-z]*' stock.out)" = "$(grep -o 'RESULT owner=[a-z]*' lavender.out)"
           echo "--- backtrace of lavender-powerd"
           dbus-run-session -- bash -c 'timeout 60 gdb -batch -ex run -ex bt /usr/libexec/lavender-powerd 2>&1 | tail -40' || true
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
